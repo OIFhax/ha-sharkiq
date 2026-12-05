@@ -4,7 +4,7 @@ from collections.abc import Generator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.sharkiq.const import DOMAIN, SIGN_IN_RETRY_INTERVAL
 from custom_components.sharkiq.sharkiq_lib import SharkIqAuthError, SharkIqReauthRequiredError

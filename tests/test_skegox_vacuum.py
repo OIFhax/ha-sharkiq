@@ -11,7 +11,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.sharkiq.const import DOMAIN, SKEGOX_ACTIVE_AFTER_COMMAND, SKEGOX_IDLE_INTERVAL
 from custom_components.sharkiq.sharkiq_lib import (

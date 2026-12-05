@@ -15,23 +15,13 @@ from typing import Callable, Dict, List, Optional
 from .auth0 import Auth0Client
 from .const import (
     DEVICE_URL,
-    LOGIN_URL,
-    AUTH0_HOST,
-    SHARK_APP_ID,
-    SHARK_APP_SECRET,
-    AUTH0_URL,
-    AUTH0_TOKEN_URL,
-    AUTH0_CLIENT_ID,
-    AUTH0_SCOPES,
-    BROWSER_USERAGENT,
     EU_DEVICE_URL,
-    EU_AUTH0_HOST,
     EU_LOGIN_URL,
     EU_SHARK_APP_ID,
     EU_SHARK_APP_SECRET,
-    EU_AUTH0_URL,
-    EU_AUTH0_TOKEN_URL,
-    EU_AUTH0_CLIENT_ID
+    LOGIN_URL,
+    SHARK_APP_ID,
+    SHARK_APP_SECRET,
 )
 from .exc import (
     SharkIqAuthError,
@@ -39,48 +29,19 @@ from .exc import (
     SharkIqNotAuthedError,
     SharkIqReauthRequiredError,
 )
-from .fallback_auth import FallbackAuth
 from .sharkiq import SharkIqVacuum
 
-_session = None
-
-
 def get_ayla_api(
-    username: Optional[str] = None,
-    password: Optional[str] = None,
+    *,
     websession: Optional[aiohttp.ClientSession] = None,
     europe: bool = False,
     verify_ssl: bool = True,
     auth0_refresh_token: Optional[str] = None,
     on_auth0_token_update: Optional[Callable[[str], None]] = None,
 ):
-    """
-    Get an AylaApi object.
-
-    The recommended way to authenticate is a browser sign-in: leave ``password`` unset,
-    then either pass the ``auth0_refresh_token`` saved from an earlier sign-in and call
-    ``async_sign_in()``, or call ``async_sign_in_with_code()`` with the code from a new
-    browser sign-in (see ``Auth0Client.build_authorize_url``).
-
-    Args:
-        username: The email address of the user.  Optional for browser sign-in.
-        password: The password of the user.  Only used by the legacy scripted login,
-            which Auth0 may flag as suspicious and answer by locking the account.
-        websession: A websession to use for the API.  If None, a new session will be created.
-        europe: If True, use the EU login URL and app ID/secret.
-        verify_ssl: Set False to skip TLS certificate verification.
-        auth0_refresh_token: Refresh token saved from an earlier browser sign-in.
-        on_auth0_token_update: Called with the new refresh token whenever Auth0 issues
-            one.  Persist it, since the previous token may stop working.
-
-    Returns:
-        An AylaApi object.
-    """
+    """Build the regional Ayla client for a browser-authorized Shark account."""
     return AylaApi(
-        username,
-        password,
         EU_SHARK_APP_ID if europe else SHARK_APP_ID,
-        EU_AUTH0_CLIENT_ID if europe else AUTH0_CLIENT_ID,
         EU_SHARK_APP_SECRET if europe else SHARK_APP_SECRET,
         websession=websession,
         europe=europe,
@@ -94,32 +55,17 @@ class AylaApi:
     """Simple Ayla Networks API wrapper."""
 
     def __init__(
-            self,
-            email: Optional[str],
-            password: Optional[str],
-            app_id: str,
-            auth0_client_id: str,
-            app_secret: str,
-            websession: Optional[aiohttp.ClientSession] = None,
-            europe: bool = False,
-            verify_ssl: bool = True,
-            auth0_refresh_token: Optional[str] = None,
-            on_auth0_token_update: Optional[Callable[[str], None]] = None):
-        """
-        Initialize the AylaApi object.
-
-        Args:
-            email: The email address of the user.
-            password: The password of the user.
-            app_id: The app ID of the Ayla app.
-            app_secret: The app secret of the Ayla app.
-            websession: A websession to use for the API.  If None, a new session will be created.
-            europe: If True, use the EU login URL and app ID/secret.
-            auth0_refresh_token: Refresh token saved from an earlier browser sign-in.
-            on_auth0_token_update: Called with the new refresh token whenever Auth0 issues one.
-        """
-        self._email = email
-        self._password = password
+        self,
+        app_id: str,
+        app_secret: str,
+        *,
+        websession: Optional[aiohttp.ClientSession] = None,
+        europe: bool = False,
+        verify_ssl: bool = True,
+        auth0_refresh_token: Optional[str] = None,
+        on_auth0_token_update: Optional[Callable[[str], None]] = None,
+    ):
+        self._email: str | None = None
         self._auth0_id_token = None  # type: Optional[str]
         self._auth0_refresh_token = auth0_refresh_token
         self._on_auth0_token_update = on_auth0_token_update
@@ -128,7 +74,6 @@ class AylaApi:
         self._auth_expiration = None  # type: Optional[datetime]
         self._is_authed = False  # type: bool
         self._app_id = app_id
-        self._auth0_client_id = auth0_client_id
         self._app_secret = app_secret
         self.websession = websession
         self.europe = europe
@@ -160,63 +105,6 @@ class AylaApi:
             "token": self._auth0_id_token
         }
     
-    @property
-    def _auth0_login_data(self) -> Dict[str, Dict]:
-        """
-        Prettily formatted data for the Auth0 login flow.
-        
-        Returns:
-            A dict containing the login data.
-        """
-        return {
-            "grant_type": "password",
-            "client_id": self._auth0_client_id,
-            "username": self._email,
-            "password": self._password,
-            "scope": AUTH0_SCOPES
-        }
-    
-    @property
-    def _auth0_login_headers(self) -> Dict[str, Dict]:
-        """
-        Headers for the Auth0 login flow.
-        
-        Returns:
-            A dict containing the headers to send for the Auth0 login flow.
-        """
-        return {
-            "Accept": "application/json, text/plain, */*",
-            "Accept-Encoding": "gzip, deflate, br, zstd",
-            "Accept-Language": "en-US,en;q=0.9",
-            "Content-Type": "application/json",
-            "dnt": "1",
-            "Host": EU_AUTH0_HOST if self.europe else AUTH0_HOST,
-            "Origin": EU_AUTH0_URL if self.europe else AUTH0_URL,
-            "Priority": "u=1, i",
-            "Referrer": EU_AUTH0_URL if self.europe else AUTH0_URL + "/",
-            "Sec-Ch-Ua": '"Chrome";v="137", "Chromium";v="137", "Not A;Brand";v="24"',
-            "Sec-Ch-Ua-Mobile": "?0",
-            "Sec-Ch-Ua-Platform": '"macOS"',
-            "Sec-Fetch-Dest": "empty",
-            "Sec-Fetch-Mode": "cors",
-            "Sec-Fetch-Site": "same-origin",
-            "Sec-Gpc": "1",
-            "User-Agent": BROWSER_USERAGENT
-        }
-    
-    @property
-    def _ayla_login_headers(self) -> Dict[str, Dict]:
-        """
-        Headers for the Ayla login flow.
-        
-        Returns:
-            A dict containing the headers to send for the Ayla login flow.
-        """
-        return {
-            "Content-Type": "application/json",
-            "User-Agent": BROWSER_USERAGENT
-        }
-
     def _set_credentials(self, status_code: int, login_result: Dict):
         """
         Update the internal credentials store.
@@ -225,101 +113,21 @@ class AylaApi:
             status_code: The status code of the login response.
             login_result: The result of the login response.
         """
-        if status_code == 404:
-            raise SharkIqAuthError(login_result["errors"] + " (Confirm app_id and app_secret are correct)")
-        elif status_code == 401:
-            raise SharkIqAuthError(login_result["errors"])
-        elif status_code >= 400 or "access_token" not in login_result:
-            raise SharkIqAuthError(f"Ayla sign-in failed: HTTP {status_code} {login_result}")
+        if (
+            not 200 <= status_code < 300
+            or not isinstance(login_result, dict)
+            or not isinstance(login_result.get("access_token"), str)
+            or not login_result["access_token"]
+            or not isinstance(login_result.get("refresh_token"), str)
+            or not login_result["refresh_token"]
+            or not isinstance(login_result.get("expires_in"), (int, float))
+        ):
+            raise SharkIqAuthError(f"Ayla sign-in failed: HTTP {status_code}")
 
         self._access_token = login_result["access_token"]
         self._refresh_token = login_result["refresh_token"]
         self._auth_expiration = datetime.now() + timedelta(seconds=login_result["expires_in"])
         self._is_authed = (status_code < 400)
-
-    def _set_id_token(self, status_code: int, login_result: Dict):
-        """
-        Update the ID token.
-
-        Args:
-            status_code: The status code of the login response.
-            login_result: The result of the login response.
-        """
-        if status_code == 401 and login_result["error"] == "requires_verification":
-
-            raise SharkIqAuthError(login_result["error_description"] + ". Auth request flagged for verification.")
-        elif status_code == 401:
-            raise SharkIqAuthError(login_result["error_description"] + ". Confirm credentials are correct.")
-        elif status_code == 400 or status_code == 403:
-            raise SharkIqAuthError(login_result["error_description"])
-        
-        self._auth0_id_token = login_result["id_token"]
-
-    async def async_set_cookie(self):
-        """
-        Query Auth0 to set session cookies [required for Auth0 support]
-        """
-        initial_url = self.gen_fallback_url()
-        ayla_client = await self.ensure_session()
-        async with ayla_client.get(initial_url, allow_redirects=False, headers=self._auth0_login_headers, ssl=self.verify_ssl) as auth0_resp:
-            ayla_client.cookie_jar.update_cookies(auth0_resp.cookies)
-
-    async def _password_grant_sign_in(self, ayla_client: aiohttp.ClientSession):
-        """
-        Auth0 password grant -> Ayla token_sign_in using aiohttp.
-        """
-        token_url = EU_AUTH0_TOKEN_URL if self.europe else AUTH0_TOKEN_URL
-        payload = {
-            "grant_type": "password",
-            "client_id": EU_AUTH0_CLIENT_ID if self.europe else AUTH0_CLIENT_ID,
-            "username": self._email,
-            "password": self._password,
-            "scope": AUTH0_SCOPES,
-        }
-        async with ayla_client.post(
-            token_url,
-            json=payload,
-            headers={"Content-Type": "application/json"},
-            ssl=self.verify_ssl,
-            timeout=15,
-        ) as resp:
-            if resp.status >= 400:
-                raise SharkIqAuthError(f"Auth0 password grant failed: {resp.status} {await resp.text()}")
-            auth0_json = await resp.json()
-        if "id_token" not in auth0_json:
-            raise SharkIqAuthError("Auth0 response missing id_token")
-        self._set_id_token(resp.status, auth0_json)
-
-    async def _legacy_cookie_sign_in(self, ayla_client: aiohttp.ClientSession, force_auth0_sdk: bool = False):
-        """
-        Legacy Auth0 browser-style flow to obtain id_token.
-        """
-        try:
-            if force_auth0_sdk or self.europe:
-                from auth0.authentication import GetToken
-                from auth0.asyncify import asyncify
-                AsyncGetToken = asyncify(GetToken)
-                get_token = AsyncGetToken(EU_AUTH0_HOST if self.europe else AUTH0_HOST, EU_AUTH0_CLIENT_ID if self.europe else AUTH0_CLIENT_ID)
-                auth_result = await get_token.login_async(
-                    username=self._email,
-                    password=self._password,
-                    grant_type='password',
-                    scope=AUTH0_SCOPES
-                )
-                self._auth0_id_token = auth_result["id_token"]
-            else:
-                auth_result = await Auth0Client.do_auth0_login(
-                    ayla_client,
-                    self.europe,
-                    self._email,
-                    self._password
-                )
-                self._auth0_id_token = auth_result["id_token"]
-        except Exception as err:
-            if not force_auth0_sdk:
-                # Retry with Auth0 SDK path as a last resort
-                return await self._legacy_cookie_sign_in(ayla_client, force_auth0_sdk=True)
-            raise err
 
     @property
     def auth0_refresh_token(self) -> Optional[str]:
@@ -396,32 +204,15 @@ class AylaApi:
         return await self._ayla_token_sign_in(ayla_client)
 
     async def async_sign_in(self):
-        """
-        Authenticate to Ayla API asynchronously.
+        """Refresh the browser-authorized Shark session and sign in to Ayla."""
+        if not self._auth0_refresh_token:
+            raise SharkIqReauthRequiredError()
 
-        With an Auth0 refresh token (from a browser sign-in) this only refreshes
-        tokens: no password is sent and Auth0's bot detection is not involved.
-
-        Without one it falls back to the legacy scripted password login, which
-        Auth0 may reject with "requires_verification" and which can lock the
-        account after a few attempts.
-
-        Raises:
-            SharkIqReauthRequiredError: A new browser sign-in is needed.
-            SharkIqAuthError: Any other authentication failure.
-        """
         ayla_client = await self.ensure_session()
-
-        if self._auth0_refresh_token:
-            token_data = await Auth0Client.refresh_tokens(
-                ayla_client, self.europe, self._auth0_refresh_token, verify_ssl=self.verify_ssl
-            )
-            self._store_auth0_tokens(token_data)
-        elif self._password:
-            await self._legacy_cookie_sign_in(ayla_client)
-        else:
-            raise SharkIqReauthRequiredError("No Auth0 refresh token or password.  Sign in with a browser first.")
-
+        token_data = await Auth0Client.refresh_tokens(
+            ayla_client, self.europe, self._auth0_refresh_token, verify_ssl=self.verify_ssl
+        )
+        self._store_auth0_tokens(token_data)
         return await self._ayla_token_sign_in(ayla_client)
 
     async def _ayla_token_sign_in(self, ayla_client: aiohttp.ClientSession):
@@ -436,7 +227,6 @@ class AylaApi:
         async with ayla_client.post(
             login_url,
             json=login_data,
-            headers=self._ayla_login_headers,
             ssl=self.verify_ssl,
             timeout=15,
         ) as r2:
@@ -454,7 +244,7 @@ class AylaApi:
         """
         refresh_data = {"user": {"refresh_token": self._refresh_token}}
         ayla_client = await self.ensure_session()
-        async with ayla_client.post(f"{EU_LOGIN_URL if self.europe else LOGIN_URL:s}/users/refresh_token.json", json=refresh_data, headers=self._ayla_login_headers) as resp:
+        async with ayla_client.post(f"{EU_LOGIN_URL if self.europe else LOGIN_URL:s}/users/refresh_token.json", json=refresh_data) as resp:
             self._set_credentials(resp.status, await resp.json())
 
     @property
@@ -484,15 +274,6 @@ class AylaApi:
         async with ayla_client.post(f"{EU_LOGIN_URL if self.europe else LOGIN_URL:s}/users/sign_out.json", json=self.sign_out_data) as _:
             pass
         self._clear_auth()
-
-    def gen_fallback_url(self):
-        """
-        Generate a URL for the fallback authentication flow.
-        
-        Returns:
-            The URL for the fallback authentication flow.
-        """
-        return FallbackAuth.GenerateFallbackAuthURL(self.europe)
 
     @property
     def auth_expiration(self) -> Optional[datetime]:
@@ -624,7 +405,7 @@ class AylaApi:
         resp = self.request("get", f"{EU_DEVICE_URL if self.europe else DEVICE_URL:s}/apiv1/devices.json")
         devices = resp.json()
         if resp.status_code == 401:
-            raise SharkIqAuthError(devices["error"]["message"])
+            raise SharkIqAuthError("Ayla refused the device list request: HTTP 401")
         return [d["device"] for d in devices]
 
     async def async_list_devices(self) -> List[Dict]:
@@ -637,7 +418,7 @@ class AylaApi:
         async with await self.async_request("get", f"{EU_DEVICE_URL if self.europe else DEVICE_URL:s}/apiv1/devices.json") as resp:
             devices = await resp.json()
             if resp.status == 401:
-                raise SharkIqAuthError(devices["error"]["message"])
+                raise SharkIqAuthError("Ayla refused the device list request: HTTP 401")
         return [d["device"] for d in devices]
 
     def get_devices(self, update: bool = True) -> List[SharkIqVacuum]:

@@ -8,19 +8,19 @@
     "error": {
       "cannot_connect": "Failed to connect",
       "invalid_auth": "Shark did not accept the sign-in. The address may have expired or been used already. Sign in again with the new link above.",
-      "invalid_callback": "That is not the address of this sign-in. It starts with com.sharkninja.shark:// and must come from the link above, not an older one.",
+      "invalid_callback": "Copy the full Location address from the sign-in you opened above, including its code and state.",
       "unknown": "Unexpected error"
     },
     "flow_title": "Add Shark IQ account",
     "step": {
       "browser_login": {
         "data": {
-          "callback_url": "Address that starts with com.sharkninja.shark://"
+          "callback_url": "Full Shark redirect address"
         },
         "data_description": {
-          "callback_url": "It works once and only for a few minutes, so paste it right after signing in."
+          "callback_url": "Paste the full address here immediately after signing in. It works once and expires within minutes."
         },
-        "description": "Sign in on Shark's own page, in your browser. Home Assistant never sees your password.\n\n1. On a computer, in Chrome or Edge, click [this sign-in link]({login_url}). Shark's login page opens in a new tab. Click the link rather than retyping it: an altered address makes Shark show \"Oops!, something went wrong\".\n2. **Before signing in**, press F12 in that tab, select the **Network** tab and tick **Preserve log**.\n3. Sign in to your Shark account. Afterwards the page appears to do nothing.\n4. In the Network tab, click the last request whose name starts with `resume`. Under **Response Headers**, copy the value of **Location**. It starts with `com.sharkninja.shark://`. Paste it below.\n\nThe **Console** tab may show the same address in a line that starts with \"Failed to launch\"; pasting that whole line works too.\n\nOn Windows you can skip the developer tools: run `shark_signin_helper.py` from this integration's download before clicking the link. After you sign in and click **Open** in the browser's prompt, it copies the address for you.",
+        "description": "1. On a computer using Chrome or Edge, open [Shark sign-in]({login_url}).\n2. Before signing in, open developer tools (⌘⌥I on Mac or F12 on Windows), select **Network**, and turn on **Preserve log**.\n3. Sign in on Shark’s page and complete any verification. The browser may say it cannot open the Shark app.\n4. Select the last `resume` request in **Network**. Under **Response Headers**, copy the full **Location** value starting with `com.sharkninja.shark://` and paste it below.",
         "title": "Sign in to Shark"
       },
       "user": {

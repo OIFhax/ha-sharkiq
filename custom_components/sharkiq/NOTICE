@@ -1,0 +1,12 @@
+Shark IQ for Home Assistant
+
+This copy is based on the An-nym-us/ha-sharkiq community integration at
+commit b905bf6644cace344e8fc35d1e388b07a1f975fe, derived from Home Assistant
+Core. See LICENSE for the Apache License 2.0 and sharkiq_lib/LICENSE for
+the vendored client's MIT license.
+
+Upstream source: https://github.com/An-nym-us/ha-sharkiq/tree/b905bf6644cace344e8fc35d1e388b07a1f975fe
+
+The local version validates the complete regional sign-in callback, treats
+the callback as a secret, and omits provider payloads from error messages.
+It uses browser sign-in and refresh tokens for ongoing access.

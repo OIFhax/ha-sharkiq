@@ -15,7 +15,7 @@ import probatio
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_REGION, CONF_USERNAME
 from homeassistant.helpers import selector
-from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     API_TIMEOUT,
@@ -41,7 +41,7 @@ REGION_SCHEMA = probatio.Schema(
     }
 )
 
-CALLBACK_SCHEMA = probatio.Schema({probatio.Required(CONF_CALLBACK_URL): str})
+CALLBACK_SCHEMA = probatio.Schema({probatio.Required(probatio.Secret(CONF_CALLBACK_URL)): str})
 
 DEFAULT_TITLE = "Shark IQ"
 
@@ -97,7 +97,7 @@ class SharkIqConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None and self._code_verifier is not None:
             try:
                 code = Auth0Client.parse_callback(
-                    user_input[CONF_CALLBACK_URL], self._state
+                    user_input[CONF_CALLBACK_URL], self._state, self._europe
                 )
             except SharkIqAuthError as err:
                 # Nothing was sent to Shark, so the link shown stays usable.
@@ -126,10 +126,7 @@ class SharkIqConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> tuple[AylaApi | None, str]:
         """Exchange the code for tokens and sign in.  Returns (api, error key)."""
         ayla_api = get_ayla_api(
-            websession=async_create_clientsession(
-                self.hass,
-                cookie_jar=aiohttp.CookieJar(unsafe=True, quote_cookie=False),
-            ),
+            websession=async_get_clientsession(self.hass),
             europe=self._europe,
         )
         try:

@@ -32,8 +32,8 @@ For each vacuum:
 
 ## Install
 
-With HACS: open HACS, choose **Custom repositories** from the menu, add
-`https://github.com/An-nym-us/ha-sharkiq` with the type **Integration**, then download
+In HACS, choose **Custom repositories** from the menu, add
+`https://github.com/OIFhax/ha-sharkiq` with the type **Integration**, then download
 **Shark IQ (browser sign-in)**.
 
 By hand: copy the `custom_components/sharkiq` folder into the `custom_components` folder of your
@@ -55,10 +55,12 @@ open, so a desktop browser appears to do nothing. Read it from the browser's dev
 
 1. In Chrome or Edge, click the sign-in link. Shark's login page opens in a new tab. Click it
    rather than retyping it: an altered address makes Shark show "Oops!, something went wrong".
-2. Before signing in, press F12 in that tab, select **Network** and tick **Preserve log**.
-3. Sign in. Then click the last request whose name starts with `resume` and copy the
-   **Location** response header. Paste it into Home Assistant right away: it works once, for a
-   few minutes.
+2. Before signing in, open developer tools (⌥⌘I on macOS or F12 on Windows), select
+   **Network**, and enable **Preserve log**.
+3. Sign in to Shark, then select the last `resume` request. Copy the complete
+   **Location** response header beginning with `com.sharkninja.shark://` and paste it
+   directly into Home Assistant. The one-time address includes the code and state for this
+   sign-in. Keep it private and use it within a few minutes.
 
 You need to do this again only when Shark revokes the session, such as after a password change.
 
@@ -97,10 +99,16 @@ While it runs, the helper adds one per-user registry entry so that Windows passe
 
 ## Tests
 
-    pip install pytest-homeassistant-custom-component
-    pytest
+From a Python 3.14 virtual environment at the repository root, run
+
+    python -m pip install pytest-homeassistant==2026.12.0
+    python -m pytest --disable-socket --allow-unix-socket
+
+The tests use simulated accounts and devices.
 
 ## Where this comes from
+
+This fork carries the browser sign-in changes from [An-nym-us/ha-sharkiq](https://github.com/An-nym-us/ha-sharkiq) and validates the complete callback against the region and sign-in attempt.
 
 The integration is Home Assistant's own `sharkiq` integration (Apache 2.0, see `LICENSE`), changed
 as described above.

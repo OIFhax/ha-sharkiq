@@ -5,7 +5,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.sharkiq.const import DOMAIN, SKEGOX_IDLE_INTERVAL
 from custom_components.sharkiq.diagnostics import async_get_config_entry_diagnostics

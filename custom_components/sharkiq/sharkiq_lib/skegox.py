@@ -16,7 +16,6 @@ import asyncio
 import enum
 import json
 import logging
-import secrets
 import time
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Union
 
@@ -133,10 +132,7 @@ class SkegoxApi:
         return EU_SKEGOX_URL if self._auth.europe else SKEGOX_URL
 
     def _headers(self) -> Dict[str, str]:
-        """
-        Headers for a request.  The service wants the signature headers present but only
-        checks the bearer token and the API key.
-        """
+        """Authenticate requests with the account's current ID token."""
         id_token = self._auth.auth0_id_token
         if not id_token:
             raise SharkIqNotAuthedError()
@@ -145,13 +141,7 @@ class SkegoxApi:
             "Authorization": f"Bearer {id_token}",
             "content-type": "application/json",
             "x-api-key": EU_SKEGOX_API_KEY if self._auth.europe else SKEGOX_API_KEY,
-            "x-iotn-request-signature": (
-                f"SN-HMAC-SHA256 Credential=x/{now}/*/end-user-api/sn_request, "
-                f"SignedHeaders=host;x-sn-date;x-sn-nonce, "
-                f"Signature={secrets.token_hex(32)}"
-            ),
             "x-iotn-caller": SKEGOX_CALLER,
-            "x-sn-nonce": secrets.token_hex(16),
             "x-sn-date": now,
         }
 
@@ -184,15 +174,15 @@ class SkegoxApi:
             text = await resp.text()
 
         if status == 401:
-            raise SharkIqAuthError(f"Shark device service refused the sign-in: HTTP 401 {text[:200]}")
+            raise SharkIqAuthError("Shark device service refused the sign-in: HTTP 401")
         if status >= 300:
-            raise SkegoxApiError(f"Shark device service error: HTTP {status} {text[:200]}")
+            raise SkegoxApiError(f"Shark device service error: HTTP {status}")
         if not text:
             return {}
         try:
             return json.loads(text)
         except ValueError as err:
-            raise SkegoxApiError(f"Shark device service sent an unreadable answer: {text[:200]}") from err
+            raise SkegoxApiError("Shark device service sent an unreadable answer") from err
 
     async def async_get_households(self) -> List[str]:
         """
@@ -589,7 +579,8 @@ class SkegoxVacuum:
             body = await self._api.async_get_property_file(self._household_id, self._device_id, "MARD")
             room_map = json.loads(body.decode("utf-8")) if body else None
         except (SkegoxApiError, aiohttp.ClientError, asyncio.TimeoutError, UnicodeDecodeError, ValueError) as err:
-            _LOGGER.debug("Could not load the room map of %s: %s", self.name, err)
+            # An HTTP exception can contain a signed download URL.
+            _LOGGER.debug("Could not load the room map of %s (%s)", self.name, type(err).__name__)
             return
         if not isinstance(room_map, dict):
             return

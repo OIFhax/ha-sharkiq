@@ -9,7 +9,7 @@ from homeassistant.const import CONF_REGION
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -74,13 +74,8 @@ async def async_setup_entry(
             data={**config_entry.data, CONF_AUTH0_REFRESH_TOKEN: new_refresh_token},
         )
 
-    new_websession = async_create_clientsession(
-        hass,
-        cookie_jar=aiohttp.CookieJar(unsafe=True, quote_cookie=False),
-    )
-
     ayla_api = get_ayla_api(
-        websession=new_websession,
+        websession=async_get_clientsession(hass),
         europe=(config_entry.data[CONF_REGION] == SHARKIQ_REGION_EUROPE),
         auth0_refresh_token=refresh_token,
         on_auth0_token_update=async_save_refresh_token,
